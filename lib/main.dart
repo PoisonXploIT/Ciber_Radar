@@ -17,7 +17,12 @@ import 'rf/providers/settings_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await OuiService.init();
+  // El init de OUI no debe bloquear el arranque nunca (timeout + fallback)
+  try {
+    await OuiService.init().timeout(const Duration(seconds: 8));
+  } catch (_) {
+    // Sin OUI la app funciona igual (solo pierde el lookup de fabricantes)
+  }
   runApp(const CiberRadarApp());
 }
 

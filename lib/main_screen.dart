@@ -45,19 +45,30 @@ class _MainScreenState extends State<MainScreen> {
       // ── Evil Crow RF module (own internal tab navigation) ──
       const rf.HomeScreen(),
     ];
+    // WATCHDOG: pase lo que pase, la app entra a los 8s (nunca spinner infinito)
+    Future.delayed(const Duration(seconds: 8), () {
+      if (mounted && _loading) {
+        setState(() => _loading = false);
+      }
+    });
     _checkPermissions();
   }
 
   Future<void> _checkPermissions() async {
-    bool granted = await _permissionService.requestAllPermissions();
-    if (!granted) {
-      if (mounted) {
-         ScaffoldMessenger.of(context).showSnackBar(
-           const SnackBar(content: Text("PERMISOS CRITICOS FALTANTES"), backgroundColor: AppTheme.accent)
-         );
+    try {
+      bool granted = await _permissionService.requestAllPermissions();
+      if (!granted) {
+        if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(
+             const SnackBar(content: Text("PERMISOS CRITICOS FALTANTES"), backgroundColor: AppTheme.accent)
+           );
+        }
       }
+    } catch (e) {
+      // Nunca bloquear la app por un error de permisos
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
-    setState(() => _loading = false);
   }
 
   @override
