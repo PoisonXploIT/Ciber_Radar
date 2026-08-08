@@ -1,14 +1,16 @@
 name: ciber_radar
-description: "Android security audit toolkit -- WiFi, BLE, LAN, cellular, EMF, PDF reports"
+description: "Ciber Radar RF — Android security toolkit: WiFi, BLE, LAN, cellular, EMF + Evil Crow RF control"
 publish_to: 'none'
 
-version: 2.0.0+1
+version: 3.0.0+1
 
 environment:
   sdk: ^3.10.7
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
@@ -24,27 +26,32 @@ dependencies:
   nsd: ^4.1.0
   pdf: ^3.10.0
   printing: ^5.11.0
-  intl: ^0.18.0
+  intl: any
   share_plus: ^10.1.2
+
+  # ── Evil Crow RF module deps ──
+  provider: ^6.1.2
+  shared_preferences: ^2.5.4
+  file_picker: ^10.3.10
+  url_launcher: ^6.2.5
+  http: ^1.2.1
+  crypto: ^3.0.3
+  wakelock_plus: ^1.2.8
+  package_info_plus: ^8.0.0
+  archive: ^4.0.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # He añadido esto aquí:
   flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/
+  generate: true
 
-# CONFIGURACIÓN DE LOS ICONOS (Añadido al final)
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icon.png"
-  min_sdk_android: 21
-  # AÑADE ESTO PARA MOVILES MODERNOS:
-  adaptive_icon_background: "#000000" # O el color de fondo que quieras (negro)
-  adaptive_icon_foreground: "assets/icon.png" # Tu misma imagen

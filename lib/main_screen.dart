@@ -11,6 +11,7 @@ import 'ui/magnetic_screen.dart';
 import 'ui/lan_screen.dart';
 import 'ui/cell_screen.dart';
 import 'ui/report_screen.dart';
+import 'rf/screens/home_screen.dart' as rf show HomeScreen;
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -41,6 +42,8 @@ class _MainScreenState extends State<MainScreen> {
       const LanScreen(),
       const CellScreen(),
       ReportScreen(scannerService: _scannerService),
+      // ── Evil Crow RF module (own internal tab navigation) ──
+      const rf.HomeScreen(),
     ];
     _checkPermissions();
   }
@@ -101,6 +104,7 @@ class _MainScreenState extends State<MainScreen> {
           BottomNavigationBarItem(icon: Icon(Icons.hub), label: "NETWORK"),
           BottomNavigationBarItem(icon: Icon(Icons.cell_tower), label: "CELL"),
           BottomNavigationBarItem(icon: Icon(Icons.description), label: "REPORT"),
+          BottomNavigationBarItem(icon: Icon(Icons.radio), label: "RF"),
         ],
       ),
     );
