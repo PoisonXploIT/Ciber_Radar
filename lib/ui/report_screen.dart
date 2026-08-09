@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'theme.dart';
 import '../services/report_service.dart';
 import '../services/scanner_service.dart';
 import '../services/lan_service.dart';
 import '../services/cell_service.dart';
 import '../services/sensor_service.dart';
+import '../rf/providers/ble_provider.dart';
 
 class ReportScreen extends StatefulWidget {
   final ScannerService scannerService;
@@ -30,10 +32,27 @@ class _ReportScreenState extends State<ReportScreen> {
       lanService: LanService(),
       cellService: CellService(),
       sensorService: SensorService(),
+      // RF data (Evil Crow) — se re-lee en cada auditoría
+      rfSignals: [],
+      rfSdFiles: [],
     );
   }
 
-  void _startAudit() async {
+  /// Recoge los datos RF actuales del BleProvider (si hay Evil Crow conectado)
+  void _collectRfData() {
+    final ble = Provider.of<BleProvider>(context, listen: false);
+    _reportService = ReportService(
+      scannerService: widget.scannerService,
+      lanService: LanService(),
+      cellService: CellService(),
+      sensorService: SensorService(),
+      rfSignals: List.of(ble.detectedSignals),
+      rfSdFiles: List.of(ble.fileList),
+    );
+  }
+
+  void _startAudit({required String format}) async {
+    _collectRfData();
     setState(() {
       _scanning = true;
       _status = "INICIALIZANDO...";
@@ -41,7 +60,13 @@ class _ReportScreenState extends State<ReportScreen> {
     });
 
     try {
-      await _reportService.generateAndShareReport((status) {
+      final Future<void> Function(Function(String)) runner =
+          format == 'json'
+              ? _reportService.generateAndShareJson
+              : format == 'csv'
+                  ? _reportService.generateAndShareCsv
+                  : _reportService.generateAndShareReport;
+      await runner((status) {
          setState(() {
            _status = status;
            _progress += 0.15;
@@ -54,7 +79,9 @@ class _ReportScreenState extends State<ReportScreen> {
          _scanning = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("PDF generado y exportado"), backgroundColor: Colors.green));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text("${format.toUpperCase()} generado y exportado"),
+            backgroundColor: Colors.green));
       }
     } catch (e) {
       setState(() {
@@ -139,19 +166,46 @@ class _ReportScreenState extends State<ReportScreen> {
            const SizedBox(height: 32),
 
            ElevatedButton(
-             onPressed: _scanning ? null : _startAudit,
+             onPressed: _scanning ? null : () => _startAudit(format: 'pdf'),
              style: ElevatedButton.styleFrom(
                backgroundColor: AppTheme.primary,
                foregroundColor: Colors.black,
-               padding: const EdgeInsets.symmetric(vertical: 20),
+               padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 40),
                textStyle: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: FontWeight.bold)
              ),
-             child: Text(_scanning ? "AUDIT EN PROGRESO..." : "INICIAR AUDIT COMPLETO"),
+             child: Text(_scanning ? "AUDIT EN PROGRESO..." : "INICIAR AUDIT COMPLETO (PDF)"),
+           ),
+
+           const SizedBox(height: 12),
+
+           Row(
+             mainAxisAlignment: MainAxisAlignment.center,
+             children: [
+               OutlinedButton.icon(
+                 onPressed: _scanning ? null : () => _startAudit(format: 'json'),
+                 style: OutlinedButton.styleFrom(
+                   foregroundColor: AppTheme.primary,
+                   side: BorderSide(color: AppTheme.primary.withOpacity(0.5)),
+                 ),
+                 icon: const Icon(Icons.data_object, size: 18),
+                 label: const Text("JSON", style: TextStyle(fontFamily: 'JetBrains Mono')),
+               ),
+               const SizedBox(width: 12),
+               OutlinedButton.icon(
+                 onPressed: _scanning ? null : () => _startAudit(format: 'csv'),
+                 style: OutlinedButton.styleFrom(
+                   foregroundColor: AppTheme.primary,
+                   side: BorderSide(color: AppTheme.primary.withOpacity(0.5)),
+                 ),
+                 icon: const Icon(Icons.table_chart, size: 18),
+                 label: const Text("CSV", style: TextStyle(fontFamily: 'JetBrains Mono')),
+               ),
+             ],
            ),
 
            const SizedBox(height: 16),
            const Text(
-             "Genera un reporte PDF completo con analisis de WiFi, BLE, redes celulares y LAN.",
+             "Reporte completo (PDF/JSON/CSV): WiFi, BLE, celular, LAN, sensores + RF (Evil Crow: señales y archivos SD).",
              textAlign: TextAlign.center,
              style: TextStyle(color: AppTheme.textDim, fontSize: 12)
            )

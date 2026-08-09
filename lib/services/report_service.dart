@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:csv/csv.dart';
 
 import 'scanner_service.dart';
 import 'lan_service.dart';
@@ -11,6 +14,8 @@ import 'sensor_service.dart';
 import '../models/wifi_entity.dart';
 import '../models/bluetooth_entity.dart';
 import '../models/host_model.dart';
+import '../rf/models/detected_signal.dart';
+import '../rf/models/file_item.dart';
 
 class ReportService {
   // Use shared services passed from caller -- not new instances
@@ -19,11 +24,17 @@ class ReportService {
   final CellService cellService;
   final SensorService sensorService;
 
+  // ── RF module data (Evil Crow) — opcional, si no se pasa se omite ──
+  final List<DetectedSignal>? rfSignals;
+  final List<FileItem>? rfSdFiles;
+
   ReportService({
     required this.scannerService,
     required this.lanService,
     required this.cellService,
     required this.sensorService,
+    this.rfSignals,
+    this.rfSdFiles,
   });
 
   Future<void> generateAndShareReport(Function(String) onStatus) async {
@@ -112,6 +123,16 @@ class ReportService {
             pw.SizedBox(height: 15),
             _buildSectionTitle("5. RED LOCAL (LAN)"),
             _buildLanTable(lanHosts),
+            if (rfSignals != null && rfSignals!.isNotEmpty) ...[
+              pw.SizedBox(height: 15),
+              _buildSectionTitle("6. ESPECTRO RF (EVIL CROW) — SEÑALES DETECTADAS"),
+              _buildRfSignalsTable(rfSignals!),
+            ],
+            if (rfSdFiles != null && rfSdFiles!.isNotEmpty) ...[
+              pw.SizedBox(height: 15),
+              _buildSectionTitle("7. ARCHIVOS SD (EVIL CROW)"),
+              _buildRfSdFilesTable(rfSdFiles!),
+            ],
             pw.Divider(thickness: 1, color: PdfColors.grey),
             _buildFooter(),
           ];
@@ -125,6 +146,193 @@ class ReportService {
       bytes: await doc.save(),
       filename: 'CiberRadar_Audit_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.pdf'
     );
+  }
+
+  pw.Widget _buildRfSignalsTable(List<DetectedSignal> list) {
+    final data = list.take(50).map((e) {
+      return [
+        e.frequency.isEmpty ? 'N/A' : e.frequency,
+        'Mód. ${e.module + 1}',
+        '${e.rssi} dBm',
+        e.modulation.isEmpty ? 'N/A' : e.modulation,
+        DateFormat('HH:mm:ss').format(e.timestamp),
+      ];
+    }).toList();
+
+    return pw.Table.fromTextArray(
+      headers: ['FRECUENCIA (MHz)', 'MODULO', 'RSSI', 'MODULACION', 'HORA'],
+      data: data,
+      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey700),
+      rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5))),
+      oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
+      cellStyle: const pw.TextStyle(fontSize: 10),
+    );
+  }
+
+  pw.Widget _buildRfSdFilesTable(List<FileItem> list) {
+    // Solo archivos (no directorios)
+    final files = list.where((e) => e.type != 'directory').take(50).toList();
+    if (files.isEmpty) return pw.Paragraph(text: "Sin archivos en la SD del Evil Crow");
+
+    final data = files.map((e) {
+      return [
+        e.name,
+        e.path ?? '/',
+        '${(e.size / 1024).toStringAsFixed(1)} KB',
+      ];
+    }).toList();
+
+    return pw.Table.fromTextArray(
+      headers: ['ARCHIVO', 'RUTA', 'TAMAÑO'],
+      data: data,
+      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey700),
+      rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5))),
+      oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
+      cellStyle: const pw.TextStyle(fontSize: 10),
+    );
+  }
+
+  /// Datos unificados (todos los módulos + RF) como Map para JSON/CSV
+  Map<String, dynamic> _collectAllData(
+      List<WifiEntity> wifi, List<BluetoothEntity> ble,
+      List<CellTowerModel> cells, List<HostModel> hosts, double mag) {
+    return {
+      'fecha': DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now()),
+      'wifi': wifi.map((e) => {
+        'ssid': e.ssid.isEmpty ? '<OCULTA>' : e.ssid,
+        'bssid': e.bssid,
+        'seguridad': e.securityType,
+        'rssi_dbm': e.rssi,
+        'vulnerable': e.isVulnerable,
+      }).toList(),
+      'bluetooth': ble.map((e) => {
+        'nombre': e.name.isEmpty ? 'N/A' : e.name,
+        'mac': e.mac,
+        'rssi_dbm': e.rssi,
+      }).toList(),
+      'celular': cells.map((e) => {
+        'red': e.type,
+        'cell_id': e.cid,
+        'senal_dbm': e.dbm,
+        'amenaza': e.threatLevel.name,
+      }).toList(),
+      'lan': hosts.map((e) => {
+        'ip': e.ip,
+        'hostname': e.name ?? 'Desconocido',
+        'origen': e.source,
+      }).toList(),
+      'emf_magnetico': mag,
+      'rf_signals': (rfSignals ?? []).map((e) => {
+        'frecuencia_mhz': e.frequency,
+        'modulo': e.module + 1,
+        'rssi_dbm': e.rssi,
+        'modulacion': e.modulation,
+        'hora': DateFormat('HH:mm:ss').format(e.timestamp),
+      }).toList(),
+      'rf_sd_archivos': (rfSdFiles ?? []).where((e) => e.type != 'directory').map((e) => {
+        'nombre': e.name,
+        'ruta': e.path ?? '/',
+        'tamano_bytes': e.size,
+      }).toList(),
+    };
+  }
+
+  /// Exporta el reporte completo como JSON (share sheet)
+  Future<void> generateAndShareJson(Function(String) onStatus) async {
+    onStatus("COMPILANDO REPORTE JSON...");
+    final wifiList = scannerService.sessionWifiList;
+    final bleList = scannerService.sessionBleList;
+    final cellList = await cellService.getCells().catchError((_) => <CellTowerModel>[]);
+    final magValue = await sensorService.magneticField.first
+        .timeout(const Duration(seconds: 1)).catchError((_) => 0.0);
+    List<HostModel> lanHosts = [];
+    try {
+      String? ip = await lanService.getIp();
+      if (ip != null) {
+        String? subnet = lanService.getSubnet(ip);
+        if (subnet != null) {
+          final stream = lanService.scan(subnet);
+          final sub = stream.listen((host) => lanHosts.add(host));
+          await Future.delayed(const Duration(seconds: 3));
+          await sub.cancel();
+        }
+      }
+    } catch (_) {}
+
+    final data = _collectAllData(wifiList, bleList, cellList, lanHosts, magValue);
+    final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
+    final file = XFile.fromData(
+      utf8.encode(jsonStr),
+      mimeType: 'application/json',
+      name: 'CiberRadar_Audit_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.json',
+    );
+    onStatus("EXPORTANDO JSON...");
+    await Share.shareXFiles([file], text: 'Ciber-Radar — Reporte JSON');
+  }
+
+  /// Exporta el reporte completo como CSV (share sheet)
+  Future<void> generateAndShareCsv(Function(String) onStatus) async {
+    onStatus("COMPILANDO REPORTE CSV...");
+    final wifiList = scannerService.sessionWifiList;
+    final bleList = scannerService.sessionBleList;
+    final cellList = await cellService.getCells().catchError((_) => <CellTowerModel>[]);
+    final magValue = await sensorService.magneticField.first
+        .timeout(const Duration(seconds: 1)).catchError((_) => 0.0);
+    List<HostModel> lanHosts = [];
+    try {
+      String? ip = await lanService.getIp();
+      if (ip != null) {
+        String? subnet = lanService.getSubnet(ip);
+        if (subnet != null) {
+          final stream = lanService.scan(subnet);
+          final sub = stream.listen((host) => lanHosts.add(host));
+          await Future.delayed(const Duration(seconds: 3));
+          await sub.cancel();
+        }
+      }
+    } catch (_) {}
+
+    final rows = <List<dynamic>>[
+      ['CIBER-RADAR — REPORTE DE AUDITORIA'],
+      ['Fecha', DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())],
+      [],
+      ['WIFI'],
+      ['SSID', 'BSSID', 'SEGURIDAD', 'RSSI', 'VULNERABLE'],
+      ...wifiList.map((e) => [e.ssid.isEmpty ? '<OCULTA>' : e.ssid, e.bssid, e.securityType, e.rssi, e.isVulnerable]),
+      [],
+      ['BLUETOOTH'],
+      ['NOMBRE', 'MAC', 'RSSI'],
+      ...bleList.map((e) => [e.name.isEmpty ? 'N/A' : e.name, e.mac, e.rssi]),
+      [],
+      ['CELULAR'],
+      ['RED', 'CELL ID', 'SENAL', 'AMENAZA'],
+      ...cellList.map((e) => [e.type, e.cid, e.dbm, e.threatLevel.name]),
+      [],
+      ['LAN'],
+      ['IP', 'HOSTNAME', 'ORIGEN'],
+      ...lanHosts.map((e) => [e.ip, e.name ?? 'Desconocido', e.source]),
+      [],
+      ['EMF MAGNETICO', magValue],
+      [],
+      ['RF — SEÑALES DETECTADAS (EVIL CROW)'],
+      ['FRECUENCIA', 'MODULO', 'RSSI', 'MODULACION', 'HORA'],
+      ...(rfSignals ?? []).map((e) => [e.frequency, e.module + 1, e.rssi, e.modulation, DateFormat('HH:mm:ss').format(e.timestamp)]),
+      [],
+      ['RF — ARCHIVOS SD (EVIL CROW)'],
+      ['ARCHIVO', 'RUTA', 'TAMAÑO_BYTES'],
+      ...(rfSdFiles ?? []).where((e) => e.type != 'directory').map((e) => [e.name, e.path ?? '/', e.size]),
+    ];
+
+    final csvStr = const ListToCsvConverter().convert(rows);
+    final file = XFile.fromData(
+      utf8.encode(csvStr),
+      mimeType: 'text/csv',
+      name: 'CiberRadar_Audit_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.csv',
+    );
+    onStatus("EXPORTANDO CSV...");
+    await Share.shareXFiles([file], text: 'Ciber-Radar — Reporte CSV');
   }
 
   pw.Widget _buildHeader() {
