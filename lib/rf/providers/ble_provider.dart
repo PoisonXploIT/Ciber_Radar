@@ -407,6 +407,16 @@ class BleProvider extends ChangeNotifier {
     }
     
     try {
+      // Coordinación: si otro módulo (Ciber Radar) está escaneando con el
+      // MISMO FlutterBluePlus, pararlo primero — dos startScan simultáneos
+      // desestabilizan el adaptador y rompen conexiones (GATT 133).
+      try {
+        if (await FlutterBluePlus.isScanning.first) {
+          await FlutterBluePlus.stopScan();
+          debugPrint('Stopped previous scan (coordination with other modules)');
+        }
+      } catch (_) {}
+      
       isScanning = true;
       scanResults.clear();
       statusMessage = 'scanningForDevices'; // Key for localization
@@ -526,13 +536,21 @@ class BleProvider extends ChangeNotifier {
       connectedDevice = device;
       
       // Set up connection state monitoring (cancel previous subscription on reconnect)
+      // GUARD: solo tratar "disconnected" como desconexión real si YA estábamos
+      // conectados — Android emite estados transitorios durante el handshake y
+      // un reset prematuro rompe la conexión (GATT 133 / connection canceled).
       _connectionStateSubscription?.cancel();
       _connectionStateSubscription = device.connectionState.listen((state) {
-        bool isConnected = state == BluetoothConnectionState.connected;
-        debugPrint('Connection state changed: $isConnected');
-        if (!isConnected) {
+        final isConnectedState = state == BluetoothConnectionState.connected;
+        final wasConnected = isConnected;
+        debugPrint('Connection state changed: connected=$isConnectedState (wasConnected=$wasConnected)');
+        if (!isConnectedState && wasConnected) {
           debugPrint('Device disconnected, resetting state');
           _resetConnectionState();
+        } else if (isConnectedState && !wasConnected) {
+          // Reconexión espontánea detectada por el stack: actualizar estado
+          isConnected = true;
+          notifyListeners();
         }
       });
       
@@ -573,23 +591,9 @@ class BleProvider extends ChangeNotifier {
           // Save this device for future quick connections
           await saveKnownDevice(device.id.toString());
           
-          // Let the GATT connection settle before requesting MTU (avoids
-          // races on Android where requestMtu right after discovery can
-          // time out with "flutter_blue_plus code 1").
-          await Future.delayed(const Duration(milliseconds: 300));
-
-          // Request MTU increase FIRST (before subscribing to notifications).
-          // IMPORTANT: failure is NOT fatal — we continue with the default
-          // MTU (23) so the connection still works for small commands.
-          try {
-            int mtu = await device.requestMtu(512)
-                .timeout(const Duration(seconds: 5));
-            debugPrint('MTU negotiated: $mtu');
-            _log('info', 'MTU negotiated', details: 'MTU: $mtu');
-          } catch (e) {
-            debugPrint('MTU negotiation failed (continuing with default MTU): $e');
-            _log('warning', 'MTU negotiation failed', details: 'Error: $e');
-          }
+          // NOTE: MTU ya se negocia dentro de connect() en FBP 2.x (param
+          // mtu: 512 por defecto). Un requestMtu() adicional tras el discovery
+          // puede colisionar con el stack — se omite deliberadamente.
           
           // Listen to notifications on RX characteristic (cancel previous on reconnect).
           // Failure here is also non-fatal: the stream is still set up below.
