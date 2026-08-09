@@ -32,6 +32,7 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
   // Dynamic spectrogram state: frequency → current RSSI level (decays over time)
   final Map<double, double> _spectrumLevels = {};
   Timer? _decayTimer;
+  Timer? _rssiDebounceTimer; // Debounce del slider RSSI (evita saturar la cola del firmware)
   int _lastSignalCount = 0; // Track signal list changes
 
   // All 18 frequencies matching the firmware's signalDetectionFrequencies[]
@@ -63,6 +64,7 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
       _stopScanning();
     }
     _decayTimer?.cancel();
+    _rssiDebounceTimer?.cancel();
     _spectrumAnimationController.dispose();
     super.dispose();
   }
@@ -327,10 +329,16 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
                     activeColor: AppColors.primaryAccent,
                     onChanged: (v) {
                       setState(() => _rssiThreshold = v);
-                      // Re-send scan command with new RSSI threshold in real-time
-                      if (_isScanning) {
-                        _restartScanningWithNewRssi();
-                      }
+                      // Debounce: el slider genera decenas de eventos/segundo;
+                      // reenviar el scan en cada tick satura la cola del
+                      // firmware ("Failed to enqueue task" → scan nunca arranca).
+                      // Solo se reenvía tras 500ms sin movimiento.
+                      _rssiDebounceTimer?.cancel();
+                      _rssiDebounceTimer = Timer(const Duration(milliseconds: 500), () {
+                        if (mounted && _isScanning) {
+                          _restartScanningWithNewRssi();
+                        }
+                      });
                     },
                   ),
                 ),
