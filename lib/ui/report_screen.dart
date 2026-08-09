@@ -59,6 +59,10 @@ class _ReportScreenState extends State<ReportScreen> {
 
     onStatus("ESCANEANDO ESPECTRO RF (EVIL CROW)...");
     try {
+      // Limpiar detecciones previas para que el reporte solo contenga lo
+      // capturado DURANTE la auditoría (no escaneos manuales antiguos)
+      ble.detectedSignals.clear();
+      ble.notifyListeners();
       final cmd0 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 0);
       final cmd1 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 1);
       await ble.sendBinaryCommand(cmd0);
