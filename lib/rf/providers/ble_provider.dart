@@ -3051,8 +3051,8 @@ class BleProvider extends ChangeNotifier {
   /// Serializes all binary BLE writes to the TX characteristic.
   /// Android's GATT stack rejects concurrent writes with
   /// ERROR_GATT_WRITE_REQUEST_BUSY (201) — this queue makes every write wait
-  /// for the previous one, eliminating that race across all call sites
-  /// (scan, record, transmit, SDR, uploads, init commands, ...).
+  /// for the previous one, with a gap so the native GATT callback completes,
+  /// and retries transient busy errors automatically.
   Future<void> _binaryWriteQueue = Future.value();
 
   Future<void> sendBinaryCommand(Uint8List command, {bool withoutResponse = false}) async {
@@ -3066,8 +3066,28 @@ class BleProvider extends ChangeNotifier {
         // Only use writeWithoutResponse if the characteristic actually supports it
         final useNoResp = withoutResponse &&
             txCharacteristic!.properties.writeWithoutResponse;
-        await txCharacteristic!.write(command, withoutResponse: useNoResp)
-            .timeout(const Duration(seconds: 10));
+        // Reintento ante errores transitorios del stack GATT (201 BUSY, etc.)
+        const maxAttempts = 3;
+        Object? lastError;
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+          try {
+            await txCharacteristic!.write(command, withoutResponse: useNoResp)
+                .timeout(const Duration(seconds: 10));
+            lastError = null;
+            break;
+          } catch (e) {
+            lastError = e;
+            debugPrint('BLE write attempt ${attempt + 1}/$maxAttempts falló: $e');
+            await Future.delayed(const Duration(milliseconds: 120));
+          }
+        }
+        if (lastError != null) {
+          completer.completeError(Exception('Failed to send command: $lastError'));
+          return;
+        }
+        // Margen para que el stack GATT nativo cierre el callback antes del
+        // siguiente write (evita ERROR_GATT_WRITE_REQUEST_BUSY 201).
+        await Future.delayed(const Duration(milliseconds: 30));
         completer.complete();
       } catch (e) {
         debugPrint('Error sending binary command: $e');
