@@ -289,8 +289,9 @@ class BleProvider extends ChangeNotifier {
   }
 
   Future<void> _initializeBle() async {
-    // Request permissions
-    await requestPermissions();
+    // NOTE: los permisos BT NO se piden aquí al arranque — en la app fusionada
+    // Ciber Radar ya los solicita y pedirlos dos veces a la vez pisa los
+    // diálogos. Se piden bajo demanda en connectToDevice()/startScan().
     
     // Listen to Bluetooth state changes
     _adapterStateSubscription?.cancel();
@@ -512,6 +513,13 @@ class BleProvider extends ChangeNotifier {
       _log('info', 'Attempting to connect to device', details: 'Device: ${device.name} (${device.id})');
       debugPrint('Connecting to device: ${device.name} (${device.id})');
       notifyListeners();
+      
+      // Asegurar permisos BT en el momento de conectar (intención del usuario)
+      try {
+        await requestPermissions().timeout(const Duration(seconds: 10));
+      } catch (e) {
+        debugPrint('Permission request error (continuing): $e');
+      }
       
       await device.connect(
           timeout: const Duration(seconds: 10), license: License.free);
