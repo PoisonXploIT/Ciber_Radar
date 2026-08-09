@@ -7,6 +7,7 @@ import '../services/lan_service.dart';
 import '../services/cell_service.dart';
 import '../services/sensor_service.dart';
 import '../rf/providers/ble_provider.dart';
+import '../rf/providers/firmware_protocol.dart';
 
 class ReportScreen extends StatefulWidget {
   final ScannerService scannerService;
@@ -38,9 +39,43 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
-  /// Recoge los datos RF actuales del BleProvider (si hay Evil Crow conectado)
-  void _collectRfData() {
+  /// Recoge los datos RF actuales del BleProvider (si hay Evil Crow conectado).
+  /// Si está conectado, lanza un SCAN RF automático (módulos 0+1, -80 dBm,
+  /// 8s) + lista la carpeta RECORDS de la SD para que el reporte siempre
+  /// tenga datos frescos — igual que el auditor rescanea WiFi/BLE/LAN.
+  Future<void> _collectRfData(Function(String) onStatus) async {
     final ble = Provider.of<BleProvider>(context, listen: false);
+    if (!ble.isConnected) {
+      _reportService = ReportService(
+        scannerService: widget.scannerService,
+        lanService: LanService(),
+        cellService: CellService(),
+        sensorService: SensorService(),
+        rfSignals: [],
+        rfSdFiles: [],
+      );
+      return;
+    }
+
+    onStatus("ESCANEANDO ESPECTRO RF (EVIL CROW)...");
+    try {
+      final cmd0 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 0);
+      final cmd1 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 1);
+      await ble.sendBinaryCommand(cmd0);
+      await ble.sendBinaryCommand(cmd1);
+      await Future.delayed(const Duration(seconds: 8));
+      // Parar el scan
+      await ble.sendBinaryCommand(FirmwareBinaryProtocol.createRequestIdleCommand(0));
+      await ble.sendBinaryCommand(FirmwareBinaryProtocol.createRequestIdleCommand(1));
+      await Future.delayed(const Duration(milliseconds: 500));
+      // Listar grabaciones de la SD (RECORDS)
+      await ble.sendBinaryCommand(
+          FirmwareBinaryProtocol.createGetFilesListCommand('/DATA/RECORDS', pathType: 0));
+      await Future.delayed(const Duration(milliseconds: 800));
+    } catch (e) {
+      debugPrint('RF scan en auditoría falló: $e');
+    }
+
     _reportService = ReportService(
       scannerService: widget.scannerService,
       lanService: LanService(),
@@ -52,7 +87,6 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   void _startAudit({required String format}) async {
-    _collectRfData();
     setState(() {
       _scanning = true;
       _status = "INICIALIZANDO...";
@@ -60,6 +94,15 @@ class _ReportScreenState extends State<ReportScreen> {
     });
 
     try {
+      // Recoger datos RF (scan automático si hay Evil Crow conectado)
+      await _collectRfData((status) {
+        if (mounted) {
+          setState(() {
+            _status = status;
+            _progress += 0.05;
+          });
+        }
+      });
       final Future<void> Function(Function(String)) runner =
           format == 'json'
               ? _reportService.generateAndShareJson

@@ -224,6 +224,13 @@ class ReportService {
         'origen': e.source,
       }).toList(),
       'emf_magnetico': mag,
+      'rf_parametros': {
+        'umbral_rssi_dbm': -80,
+        'modulos': [1, 2],
+        'duracion_seg': 8,
+        'frecuencias_barridas': 18,
+        'fuente_sd': '/DATA/RECORDS',
+      },
       'rf_signals': (rfSignals ?? []).map((e) => {
         'frecuencia_mhz': e.frequency,
         'modulo': e.module + 1,
@@ -315,6 +322,9 @@ class ReportService {
       ...lanHosts.map((e) => [e.ip, e.name ?? 'Desconocido', e.source]),
       [],
       ['EMF MAGNETICO', magValue],
+      [],
+      ['RF — PARAMETROS DE ESCANEO'],
+      ['Umbral RSSI', -80, 'Módulos', '1 y 2', 'Duración', '8s', 'Barrido', '18 frecuencias'],
       [],
       ['RF — SEÑALES DETECTADAS (EVIL CROW)'],
       ['FRECUENCIA', 'MODULO', 'RSSI', 'MODULACION', 'HORA'],
