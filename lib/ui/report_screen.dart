@@ -19,7 +19,7 @@ class ReportScreen extends StatefulWidget {
 }
 
 class _ReportScreenState extends State<ReportScreen> {
-  late final ReportService _reportService;
+  late ReportService _reportService; // NO final: se recrea en cada auditoría con datos RF frescos
   bool _scanning = false;
   String _status = "LISTO PARA AUDITAR";
   double _progress = 0.0;
