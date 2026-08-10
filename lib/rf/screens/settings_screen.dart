@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:open_filex/open_filex.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/ble_provider.dart';
 import '../providers/locale_provider.dart';
@@ -231,11 +232,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final apkPath = await UpdateService.downloadApk(update.apkUrl!);
       if (context.mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        // Open the APK for install
-        final result = await Process.run('am', ['start', '-a', 'android.intent.action.VIEW',
-            '-d', 'file://$apkPath', '-t', 'application/vnd.android.package-archive']);
-        if (result.exitCode != 0) {
-          // Fallback: try using content URI
+        // Abrir el APK para instalar — open_filex usa FileProvider (los URIs
+        // file:// lanzan FileUriExposedException desde Android 7).
+        try {
+          final opened = await OpenFilex.open(apkPath);
+          if (opened.type != ResultType.done) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(AppLocalizations.of(context)!.apkSavedPleaseInstall(apkPath)),
+                  duration: const Duration(seconds: 5)),
+            );
+          }
+        } catch (e) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppLocalizations.of(context)!.apkSavedPleaseInstall(apkPath)),
                 duration: const Duration(seconds: 5)),

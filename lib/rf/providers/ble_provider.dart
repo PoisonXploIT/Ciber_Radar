@@ -3062,22 +3062,39 @@ class BleProvider extends ChangeNotifier {
 
     final completer = Completer<void>();
     _binaryWriteQueue = _binaryWriteQueue.then((_) async {
+      // Capturar la característica al inicio (A5: si hay disconnect antes de
+      // ejecutarse, falla limpio en vez de lanzar con el operador !)
+      final char = txCharacteristic;
+      if (char == null) {
+        completer.completeError(Exception('Device not connected'));
+        return;
+      }
       try {
         // Only use writeWithoutResponse if the characteristic actually supports it
-        final useNoResp = withoutResponse &&
-            txCharacteristic!.properties.writeWithoutResponse;
-        // Reintento ante errores transitorios del stack GATT (201 BUSY, etc.)
+        final useNoResp = withoutResponse && char.properties.writeWithoutResponse;
+        // Reintento SOLO ante errores transitorios del stack GATT (201 BUSY,
+        // 133 GATT_ERROR). Los timeouts NO se reintentan: el comando pudo
+        // llegar al firmware y reintentarlo duplicaría la acción (p.ej. una
+        // transmisión RF doble).
         const maxAttempts = 3;
         Object? lastError;
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
           try {
-            await txCharacteristic!.write(command, withoutResponse: useNoResp)
+            await char.write(command, withoutResponse: useNoResp)
                 .timeout(const Duration(seconds: 10));
             lastError = null;
             break;
           } catch (e) {
+            final errStr = e.toString();
+            final isTransient = errStr.contains('201') ||
+                errStr.contains('BUSY') ||
+                errStr.contains('133') ||
+                errStr.contains('GATT_ERROR');
             lastError = e;
-            debugPrint('BLE write attempt ${attempt + 1}/$maxAttempts falló: $e');
+            if (!isTransient || attempt == maxAttempts - 1) {
+              break;
+            }
+            debugPrint('BLE write transitorio (${attempt + 1}/$maxAttempts): $e');
             await Future.delayed(const Duration(milliseconds: 120));
           }
         }

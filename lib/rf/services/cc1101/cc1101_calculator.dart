@@ -86,25 +86,33 @@ class CC1101Calculator {
   
   /// Convert Bandwidth to hex
   /// [bandwidth] - bandwidth in kHz
-  /// Returns hex code for register
+  /// Returns hex code for register (HIGH NIBBLE de MDMCFG4 — el generador
+  /// añade el nibble DRATE_E como '0').
+  /// Algoritmo idéntico a CC1101_Radio::setRxBW del firmware (ELECHOUSE):
+  ///   MDMCFG4 = CHANBW_E<<6 | CHANBW_M<<4 | DRATE_E
   String bandwidthToHex(double bandwidth) {
-    const bandwidthList = [
-      812000, 650000, 541000, 464000, 406000, 325000, 270000,
-      232000, 203000, 162000, 135000, 116000, 102000, 81000,
-      68000, 58000
-    ];
-    
-    final bandwidthRaw = bandwidth * 1000;
-    int bandwidthIndex = 15;
-    
-    for (int i = 0; i < 16; i++) {
-      if (bandwidthRaw >= bandwidthList[i]) {
-        bandwidthIndex = i;
+    double f = bandwidth * 1000; // Hz (como el driver)
+    int s1 = 3;
+    int s2 = 3;
+    for (int i = 0; i < 3; i++) {
+      if (f > 101.5625) {
+        f /= 2;
+        s1--;
+      } else {
         break;
       }
     }
-    
-    return bandwidthList[bandwidthIndex].toRadixString(16).toUpperCase();
+    for (int i = 0; i < 3; i++) {
+      if (f > 58.1) {
+        f /= 1.25;
+        s2--;
+      } else {
+        break;
+      }
+    }
+    final value = (s1 * 64) + (s2 * 16); // 0x00..0xF0
+    // Solo el nibble alto (bits 7-4); el generador añade DRATE_E como '0'
+    return (value >> 4).toRadixString(16).toUpperCase();
   }
   
   /// Convert Frequency to hex
