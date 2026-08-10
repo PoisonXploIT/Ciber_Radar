@@ -1,50 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// Centralized color system — Matrix green dark theme
-/// Palette derived from Logo_App.png (89% pure green, hue 120°)
+/// Centralized color system — Professional instrument theme
+/// Slate/graphite base + technical blue accent.
+/// Semantic colors (green/amber/red) reserved for STATUS only.
 class AppColors {
   // Private constructor to prevent instantiation
   AppColors._();
 
-  // ========== Background (dark with subtle green tint) ==========
-  static const Color primaryBackground = Color(0xFF040804); // Deep black, green tint
-  static const Color secondaryBackground = Color(0xFF081008); // Panels, cards (darker)
-  static const Color surfaceElevated = Color(0xFF0E1A0E); // Elements above cards (darker)
+  // ========== Background (dark slate, neutral) ==========
+  static const Color primaryBackground = Color(0xFF0F1419); // Deep slate
+  static const Color secondaryBackground = Color(0xFF161D24); // Panels, cards
+  static const Color surfaceElevated = Color(0xFF1C252E); // Elements above cards
 
   // ========== Text ==========
-  static const Color primaryText = Color(0xFFD4EED4); // Soft green-white
-  static const Color secondaryText = Color(0xFF7A9E7A); // Muted green
-  static const Color disabledText = Color(0xFF3E5E3E); // Disabled elements
+  static const Color primaryText = Color(0xFFE6EDF3); // Soft white
+  static const Color secondaryText = Color(0xFF9DA9B3); // Muted gray
+  static const Color disabledText = Color(0xFF5B6670); // Disabled elements
 
-  // ========== Accent (Matrix green) ==========
-  static const Color primaryAccent = Color(0xFF00E676); // Bright Matrix green
-  static const Color accentHover = Color(0xFF69F0AE); // On hover — lighter
-  static const Color accentPressed = Color(0xFF00C853); // On press — deeper
+  // ========== Accent (technical blue) ==========
+  static const Color primaryAccent = Color(0xFF3B82F6); // Technical blue
+  static const Color accentHover = Color(0xFF60A5FA); // Lighter
+  static const Color accentPressed = Color(0xFF2563EB); // Deeper
 
-  // ========== Statuses ==========
-  static const Color success = Color(0xFF00E676); // Ready, success
-  static const Color warning = Color(0xFFFFD600); // Warning, in progress
-  static const Color error = Color(0xFFFF1744); // Error, critical
-  static const Color info = Color(0xFF00E676); // Info (green)
+  // ========== Statuses (semantic only) ==========
+  static const Color success = Color(0xFF22C55E); // Safe, success
+  static const Color warning = Color(0xFFF59E0B); // Warning, in progress
+  static const Color error = Color(0xFFEF4444); // Error, critical
+  static const Color info = Color(0xFF3B82F6); // Info (blue)
 
   // ========== RF module specific ==========
-  static const Color recording = Color(0xFFFF1744); // Signal recording (red)
-  static const Color transmitting = Color(0xFF00E676); // Transmitting (green)
-  static const Color jamming = Color(0xFFFFD600); // Jamming (yellow)
-  static const Color idle = Color(0xFF69F0AE); // Ready (light green)
-  static const Color searching = Color(0xFF39FF14); // Frequency scanning (neon green)
+  static const Color recording = Color(0xFFEF4444); // Recording (red)
+  static const Color transmitting = Color(0xFF22C55E); // Transmitting (green)
+  static const Color jamming = Color(0xFFF59E0B); // Jamming (amber)
+  static const Color idle = Color(0xFF94A3B8); // Idle (neutral gray)
+  static const Color searching = Color(0xFF3B82F6); // Scanning (blue)
 
   // ========== Borders ==========
-  static const Color borderDefault = Color(0xFF1B3A1B);
-  static const Color borderFocus = Color(0xFF00E676);
-  static const Color divider = Color(0xFF1A2A1A);
+  static const Color borderDefault = Color(0xFF243040);
+  static const Color borderFocus = Color(0xFF3B82F6);
+  static const Color divider = Color(0xFF1E2936);
 
   // ========== Logs / Console ==========
-  static const Color logBackground = Color(0xFF020A02);
-  static const Color logText = Color(0xFF00FF41); // Classic Matrix green
-  static const Color logError = Color(0xFFFF1744);
-  static const Color logSystem = Color(0xFF00E676);
-  static const Color logUserInput = Color(0xFFD4EED4);
+  static const Color logBackground = Color(0xFF0A0E12);
+  static const Color logText = Color(0xFF94D8A0); // Pale green (console)
+  static const Color logError = Color(0xFFEF4444);
+  static const Color logSystem = Color(0xFF3B82F6);
+  static const Color logUserInput = Color(0xFFE6EDF3);
 
   // ========== Colors for Material ColorScheme ==========
   
@@ -59,13 +60,11 @@ class AppColors {
       onError: primaryText,
       surface: secondaryBackground,
       onSurface: primaryText,
-      surfaceContainerHighest: surfaceElevated,
       outline: borderDefault,
-      outlineVariant: divider,
     );
   }
 
-  /// Get color for module status
+  /// Map a module state string to its semantic color.
   static Color getModuleStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'idle':
@@ -86,4 +85,3 @@ class AppColors {
     }
   }
 }
-
