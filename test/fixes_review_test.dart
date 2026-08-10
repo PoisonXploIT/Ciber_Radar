@@ -4,7 +4,7 @@ import 'package:ciber_radar/rf/models/detected_signal.dart';
 import 'package:ciber_radar/rf/services/signal_processing/signal_data.dart';
 import 'package:ciber_radar/rf/services/file_parsers/flipper_sub_parser.dart';
 import 'package:ciber_radar/rf/services/binary_file_parser.dart';
-import 'package:ciber_radar/rf/providers/firmware_protocol.dart';
+import 'package:ciber_radar/rf/services/binary_message_parser.dart';
 import 'dart:typed_data';
 
 void main() {
@@ -130,9 +130,9 @@ void main() {
         0x14, // sweeps = 20
         0x00, 0x00, 0x00, // reserved
       ]);
-      final parsed = FirmwareBinaryProtocol.parseResponse(packet);
+      final parsed = BinaryMessageParser.parseBinaryMessage(packet);
       expect(parsed, isNotNull);
-      expect(parsed['type'], 'InterferenceDetected');
+      expect(parsed!['type'], 'InterferenceDetected');
       final data = parsed['data'] as Map<String, dynamic>;
       expect(data['module'], 1);
       expect(data['frequency'], 433920000);
