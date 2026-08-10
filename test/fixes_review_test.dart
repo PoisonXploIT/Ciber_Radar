@@ -125,7 +125,7 @@ void main() {
       final packet = Uint8List.fromList([
         0x95, // messageType
         0x01, // module
-        0x80, 0x3A, 0x1D, 0x00, // frequency 433920000 Hz LE
+        0x00, 0xE6, 0xD9, 0x19, // frequency 433920000 Hz LE (0x19D9E600)
         0xB0, // rssi = -80 (int8)
         0x14, // sweeps = 20
         0x00, 0x00, 0x00, // reserved
