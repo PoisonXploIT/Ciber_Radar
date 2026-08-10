@@ -2091,6 +2091,13 @@ class BleProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A6: método del provider para vaciar las detecciones (la auditoría RF
+  /// lo usa para que el reporte solo contenga datos frescos del scan).
+  void clearDetectedSignals() {
+    detectedSignals.clear();
+    notifyListeners();
+  }
+
   /// Handle signal detected response
   void _handleSignalDetectedResponse(dynamic data) {
     debugPrint('Signal detected: $data');

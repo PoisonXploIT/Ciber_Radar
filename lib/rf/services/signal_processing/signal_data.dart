@@ -119,8 +119,13 @@ class SignalData {
     if (frequency == null || frequency! <= 0) return false;
     if (raw == null && rawData == null) return false;
     
-    // Frequency range check
-    if (frequency! < 300 || frequency! > 928) return false;
+    // Frequency range check — SOLO las 3 bandas soportadas del CC1101
+    // (300–348, 387–464, 779–928 MHz); los huecos no existen en el chip.
+    final f = frequency!;
+    final inBand = (f >= 300 && f <= 348) ||
+        (f >= 387 && f <= 464) ||
+        (f >= 779 && f <= 928);
+    if (!inBand) return false;
     
     return true;
   }

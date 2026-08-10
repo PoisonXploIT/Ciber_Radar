@@ -231,7 +231,9 @@ class UpdateService {
       final List<int> bytes = [];
       int received = 0;
 
-      await for (final chunk in streamedResponse.stream) {
+      // A3: timeout en el stream completo — si el servidor corta a mitad,
+      // el await for colgaba para siempre; ahora lanza a los 45s.
+      await for (final chunk in streamedResponse.stream.timeout(_timeout * 3)) {
         bytes.addAll(chunk);
         received += chunk.length;
         if (totalBytes > 0 && onProgress != null) {
@@ -294,19 +296,29 @@ class UpdateService {
       // Save APK to public Downloads directory (user-accessible)
       final downloadsDir = await _getDownloadsDirectory();
       final file = File('${downloadsDir.path}/EvilCrowRF_update.apk');
-      final sink = file.openWrite();
-      int received = 0;
+      // A3: sink cerrado SIEMPRE (try/finally) + limpieza en error — antes un
+      // fallo de stream dejaba el archivo abierto y parcial.
+      IOSink? sink;
+      try {
+        sink = file.openWrite();
+        int received = 0;
 
-      await for (final chunk in streamedResponse.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (totalBytes > 0 && onProgress != null) {
-          onProgress(received / totalBytes);
+        await for (final chunk in streamedResponse.stream.timeout(const Duration(seconds: 60))) {
+          sink!.add(chunk);
+          received += chunk.length;
+          if (totalBytes > 0 && onProgress != null) {
+            onProgress(received / totalBytes);
+          }
         }
-      }
 
-      await sink.close();
-      return file.path;
+        await sink.close();
+        sink = null;
+        return file.path;
+      } catch (e) {
+        try { await sink?.close(); } catch (_) {}
+        try { if (await file.exists()) await file.delete(); } catch (_) {}
+        rethrow;
+      }
     } on UpdateServiceException {
       rethrow;
     } catch (e) {
@@ -317,15 +329,25 @@ class UpdateService {
   // ── Private helpers ──────────────────────────────────────────
 
   /// Get the public Downloads directory on Android, or temp as fallback.
+  /// A3: en Android 10+ dir.exists() es true pero ESCRIBIR falla sin
+  /// MANAGE_EXTERNAL_STORAGE — se hace una prueba de escritura real.
   static Future<Directory> _getDownloadsDirectory() async {
     if (Platform.isAndroid) {
       final downloadsPath = '/storage/emulated/0/Download';
       final dir = Directory(downloadsPath);
-      if (await dir.exists()) {
-        return dir;
+      try {
+        if (await dir.exists()) {
+          // Prueba de escritura real (no solo existencia)
+          final probe = File('${dir.path}/.cr_probe.tmp');
+          await probe.writeAsString('ok', flush: true);
+          await probe.delete();
+          return dir;
+        }
+      } catch (_) {
+        // Sin permiso de escritura → fallback a temp
       }
     }
-    // Fallback: temp directory
+    // Fallback: temp directory (siempre escribible)
     return await getTemporaryDirectory();
   }
 

@@ -39,11 +39,14 @@ class __DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
 
     try {
       final directories = await widget.bleProvider.getDirectoryTree(pathType: pathType);
+      // A9: guard de mounted — si el diálogo se cerró durante la espera
+      if (!mounted) return;
       setState(() {
         _directories = directories;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;

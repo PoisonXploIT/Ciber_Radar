@@ -33,10 +33,12 @@ class DetectedSignal {
     return DetectedSignal(
       frequency: json['frequency']?.toString() ?? '0',
       modulation: json['modulation']?.toString() ?? 'Unknown',
-      rssi: json['rssi'] ?? 0,
+      // A9: idempotente — rssi puede venir como String en re-exports JSON
+      rssi: int.tryParse(json['rssi']?.toString() ?? '') ?? (json['rssi'] as num?)?.toInt() ?? 0,
       data: json['data']?.toString() ?? '',
-      timestamp: DateTime.now(),
-      module: json['module'] ?? 0,
+      // A9: timestamp real del campo (toJson→fromJson ya no pierde la hora)
+      timestamp: DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now(),
+      module: int.tryParse(json['module']?.toString() ?? '') ?? 0,
       isBackgroundScanner: isBackgroundScanner,
     );
   }

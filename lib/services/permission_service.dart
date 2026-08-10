@@ -16,7 +16,6 @@ class PermissionService {
       await [
         Permission.location,
         Permission.locationWhenInUse,
-        Permission.bluetooth,
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
       ].request().timeout(const Duration(seconds: 12));

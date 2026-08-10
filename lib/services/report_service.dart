@@ -417,7 +417,7 @@ class ReportService {
          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
          children: [
             pw.Text("CONFIDENCIAL", style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.red)),
-            pw.Text("Generado por Ciber-Radar v2.0", style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey))
+            pw.Text("Generado por Ciber-Radar v3.1.0", style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey))
          ]
        )
     );
@@ -426,14 +426,14 @@ class ReportService {
   pw.Widget _buildWifiTable(List<WifiEntity> list) {
     if (list.isEmpty) return pw.Paragraph(text: "No se detectaron redes WiFi");
 
-    // Sort: Vulnerable first
-    list.sort((a,b) {
+    // Sort: Vulnerable first — copia antes (A9: no mutar la lista del servicio)
+    final sorted = List.of(list)..sort((a,b) {
        final aVuln = a.isVulnerable ? 1 : 0;
        final bVuln = b.isVulnerable ? 1 : 0;
        return bVuln.compareTo(aVuln);
     });
 
-    final data = list.take(20).map((e) {
+    final data = sorted.take(20).map((e) {
       final isVuln = e.isVulnerable;
       return [
         e.ssid.isEmpty ? "<OCULTA>" : e.ssid,

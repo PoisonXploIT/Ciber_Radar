@@ -255,6 +255,8 @@ class _OtaScreenState extends State<OtaScreen> with TickerProviderStateMixin {
       final totalBytes = _firmwareBin!.length;
 
       for (int i = 0; i < totalChunks; i++) {
+        // A4: salir si la pantalla se cerró a mitad de OTA (evita crash)
+        if (!mounted) return;
         final start = i * chunkSize;
         final end = min(start + chunkSize, totalBytes);
         final chunk = _firmwareBin!.sublist(start, end);
@@ -262,8 +264,13 @@ class _OtaScreenState extends State<OtaScreen> with TickerProviderStateMixin {
         final dataCmd = FirmwareBinaryProtocol.createOtaDataCommand(
           Uint8List.fromList(chunk),
         );
-        // Use writeWithoutResponse for much faster throughput
-        await bleProvider.sendBinaryCommand(dataCmd, withoutResponse: true);
+        // Use writeWithoutResponse for much faster throughput, pero cada
+        // WINDOW chunks (10) va UNO con respuesta (ACK implícito): si el
+        // buffer del firmware está lleno o la conexión cayó, el write
+        // lanza y abortamos — no se pierde un chunk en silencio.
+        final withAck = (i % 10 == 9) || (i == totalChunks - 1);
+        await bleProvider.sendBinaryCommand(dataCmd,
+            withoutResponse: !withAck);
 
         // Update UI every 20 chunks to reduce setState overhead
         if (i % 20 == 0 || i == totalChunks - 1) {

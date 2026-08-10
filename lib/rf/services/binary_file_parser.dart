@@ -29,10 +29,15 @@ class BinaryFileParser {
       return null;
     }
     
+    // A8: validar fileCount contra el tamaño real del paquete — un valor
+    // hostil (65535) haría 65K iteraciones de bucle inútiles.
+    final maxPossible = ((packetSize - 8) ~/ 4).clamp(0, 1000);
+    final validFileCount = fileCount > maxPossible ? maxPossible : fileCount;
+    
     // Parse file entries
     final List<BinaryFileEntry> files = [];
     
-    for (int i = 0; i < fileCount; i++) {
+    for (int i = 0; i < validFileCount; i++) {
       if (offset >= data.length) {
         debugPrint('BinaryFileParser: Unexpected end of data while parsing file $i');
         break;

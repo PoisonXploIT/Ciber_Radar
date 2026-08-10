@@ -39,9 +39,22 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
+  /// Espera a que el fileList del provider cambie (evento real) en vez de
+  /// un delay fijo — el listado SD puede tardar más con tarjetas lentas.
+  Future<void> _waitForFileList(BleProvider ble, {int timeoutMs = 6000}) async {
+    final initialSignature = ble.fileList.length;
+    final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    while (DateTime.now().isBefore(deadline)) {
+      if (ble.fileList.length != initialSignature && ble.fileList.isNotEmpty) {
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
   /// Recoge los datos RF actuales del BleProvider (si hay Evil Crow conectado).
   /// Si está conectado, lanza un SCAN RF automático (módulos 0+1, -80 dBm,
-  /// 8s) + lista la carpeta RECORDS de la SD para que el reporte siempre
+  /// 8s) + lista la carpeta RECORDS de la SD — para que el reporte siempre
   /// tenga datos frescos — igual que el auditor rescanea WiFi/BLE/LAN.
   Future<void> _collectRfData(Function(String) onStatus) async {
     final ble = Provider.of<BleProvider>(context, listen: false);
@@ -59,10 +72,10 @@ class _ReportScreenState extends State<ReportScreen> {
 
     onStatus("ESCANEANDO ESPECTRO RF (EVIL CROW)...");
     try {
-      // Limpiar detecciones previas para que el reporte solo contenga lo
-      // capturado DURANTE la auditoría (no escaneos manuales antiguos)
-      ble.detectedSignals.clear();
-      ble.notifyListeners();
+      // Limpiar detecciones previas (método del provider, A6: no mutar
+      // la lista desde fuera) para que el reporte solo contenga lo
+      // capturado DURANTE la auditoría.
+      ble.clearDetectedSignals();
       final cmd0 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 0);
       final cmd1 = FirmwareBinaryProtocol.createRequestScanCommand(-80, 1);
       await ble.sendBinaryCommand(cmd0);
@@ -72,10 +85,10 @@ class _ReportScreenState extends State<ReportScreen> {
       await ble.sendBinaryCommand(FirmwareBinaryProtocol.createRequestIdleCommand(0));
       await ble.sendBinaryCommand(FirmwareBinaryProtocol.createRequestIdleCommand(1));
       await Future.delayed(const Duration(milliseconds: 500));
-      // Listar grabaciones de la SD (RECORDS)
+      // Listar grabaciones de la SD (RECORDS) — espera por evento, no fija
       await ble.sendBinaryCommand(
           FirmwareBinaryProtocol.createGetFilesListCommand('/DATA/RECORDS', pathType: 0));
-      await Future.delayed(const Duration(milliseconds: 800));
+      await _waitForFileList(ble);
     } catch (e) {
       debugPrint('RF scan en auditoría falló: $e');
     }
@@ -114,16 +127,18 @@ class _ReportScreenState extends State<ReportScreen> {
                   ? _reportService.generateAndShareCsv
                   : _reportService.generateAndShareReport;
       await runner((status) {
-         setState(() {
-           _status = status;
-           _progress += 0.15;
-           if (_progress > 0.9) _progress = 0.9;
-         });
+        if (!mounted) return;
+        setState(() {
+          _status = status;
+          _progress += 0.15;
+          if (_progress > 0.9) _progress = 0.9;
+        });
       });
+      if (!mounted) return;
       setState(() {
-         _status = "AUDITORIA COMPLETADA";
-         _progress = 1.0;
-         _scanning = false;
+        _status = "AUDITORIA COMPLETADA";
+        _progress = 1.0;
+        _scanning = false;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -131,12 +146,12 @@ class _ReportScreenState extends State<ReportScreen> {
             backgroundColor: Colors.green));
       }
     } catch (e) {
-      setState(() {
-        _status = "ERROR: $e";
-        _scanning = false;
-        _progress = 0.0;
-      });
       if (mounted) {
+        setState(() {
+          _status = "ERROR: $e";
+          _scanning = false;
+          _progress = 0.0;
+        });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red));
       }
     }

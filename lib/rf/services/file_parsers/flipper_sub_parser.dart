@@ -156,7 +156,10 @@ class FlipperSubParser extends BaseFileParser {
           
         case 'Bit_RAW':
           bitRaw = int.tryParse(value);
+          // A8: límite anti-OOM — un .sub hostil con Bit_RAW gigante
+          // dispararía bucles de conversión enormes.
           if (bitRaw != null) {
+            if (bitRaw > 50000) bitRaw = 50000;
             result['bit_raw'] = bitRaw;
           }
           break;
@@ -164,11 +167,11 @@ class FlipperSubParser extends BaseFileParser {
         case 'Data_RAW':
           // Parse hex values from Data_RAW
           try {
-            final hexValues = value.split(' ')
+            // A8: límite de entrada — .sub hostil con miles de valores
+            final rawValues = value.split(' ')
                 .map((s) => s.trim())
-                .where((s) => s.isNotEmpty)
-                .map((s) => int.tryParse(s, radix: 16) ?? 0)
-                .toList();
+                .where((s) => s.isNotEmpty);
+            final hexValues = rawValues.take(50000).map((s) => int.tryParse(s, radix: 16) ?? 0).toList();
             if (hexValues.isNotEmpty) {
               dataRawHex = hexValues;
               // Convert hex data to binary string
