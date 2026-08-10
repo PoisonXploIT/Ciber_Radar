@@ -255,6 +255,37 @@ class _SignalScannerScreenState extends State<SignalScannerScreen>
                   ],
                 ),
               ),
+              // ── Alertas de posible inhibidor ──
+              if (bleProvider.interferenceAlerts.isNotEmpty) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  color: AppColors.error.withValues(alpha: 0.15),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber, size: 18, color: AppColors.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '⚠ POSIBLE INHIBIDOR: ${bleProvider.interferenceAlerts.first['frequencyMhz']} MHz '
+                          '(portadora continua detectada)',
+                          style: const TextStyle(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16, color: AppColors.error),
+                        onPressed: () {
+                          bleProvider.interferenceAlerts.clear();
+                          bleProvider.notifyListeners();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               // ── Content ──
               Expanded(
                 child: Column(

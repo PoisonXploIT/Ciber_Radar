@@ -4,6 +4,7 @@ import 'package:ciber_radar/rf/models/detected_signal.dart';
 import 'package:ciber_radar/rf/services/signal_processing/signal_data.dart';
 import 'package:ciber_radar/rf/services/file_parsers/flipper_sub_parser.dart';
 import 'package:ciber_radar/rf/services/binary_file_parser.dart';
+import 'package:ciber_radar/rf/providers/firmware_protocol.dart';
 import 'dart:typed_data';
 
 void main() {
@@ -116,6 +117,25 @@ void main() {
       // Debe devolver null (tamaño insuficiente) sin colgarse
       final result = BinaryFileParser.parsePacket(packet);
       expect(result, null);
+    });
+  group('Detector de inhibidores (0x95)', () {
+    test('parse de BinaryInterferenceDetected (11 bytes)', () {
+      final packet = Uint8List.fromList([
+        0x95, // messageType
+        0x01, // module
+        0x80, 0x3A, 0x1D, 0x00, // frequency 433920000 Hz LE
+        0xB0, // rssi = -80 (int8)
+        0x14, // sweeps = 20
+        0x00, 0x00, 0x00, // reserved
+      ]);
+      final parsed = FirmwareBinaryProtocol.parseResponse(packet);
+      expect(parsed, isNotNull);
+      expect(parsed['type'], 'InterferenceDetected');
+      final data = parsed['data'] as Map<String, dynamic>;
+      expect(data['module'], 1);
+      expect(data['frequency'], 433920000);
+      expect(data['rssi'], -80);
+      expect(data['sweeps'], 20);
     });
   });
 }

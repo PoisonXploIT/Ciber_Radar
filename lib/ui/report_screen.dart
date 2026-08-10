@@ -100,6 +100,7 @@ class _ReportScreenState extends State<ReportScreen> {
       sensorService: SensorService(),
       rfSignals: List.of(ble.detectedSignals),
       rfSdFiles: List.of(ble.fileList),
+      rfAlerts: List.of(ble.interferenceAlerts),
     );
   }
 

@@ -15,6 +15,7 @@ enum BinaryMessageType {
   // CC1101Worker::detectSignal → signalDetectedCallback pipeline.
   // Enum kept for protocol documentation only.
   frequencySearch(0x94),
+  interferenceDetected(0x95), // Posible inhibidor (portadora continua)
   fileContent(0xA0), // RAW file content (NO JSON!)
   fileList(0xA1),    // File list BINARY
   directoryTree(0xA2),
@@ -296,6 +297,43 @@ class BinaryFileContent {
       'content': String.fromCharCodes(content), // Convert bytes to string
     };
   }
+}
+
+/// Posible inhibidor / portadora continua (11 bytes)
+/// [0x95][module][frequency:4 LE][rssi:1][sweeps:1][reserved:3]
+class BinaryInterferenceDetected {
+  final int module;
+  final int frequency; // Hz
+  final int rssi;
+  final int sweeps;
+
+  BinaryInterferenceDetected({
+    required this.module,
+    required this.frequency,
+    required this.rssi,
+    required this.sweeps,
+  });
+
+  factory BinaryInterferenceDetected.parse(Uint8List data) {
+    if (data.length < 11) {
+      throw Exception('Invalid BinaryInterferenceDetected data length: ${data.length}');
+    }
+
+    final byteData = ByteData.sublistView(data);
+    return BinaryInterferenceDetected(
+      module: data[1],
+      frequency: byteData.getUint32(2, Endian.little),
+      rssi: data[6].toSigned(8),
+      sweeps: data[7],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'module': module,
+        'frequency': frequency,
+        'rssi': rssi,
+        'sweeps': sweeps,
+      };
 }
 
 /// Signal detected message (12 bytes)
@@ -783,6 +821,13 @@ class BinaryMessageParser {
           return {
             'type': 'Heartbeat',
             'data': {'uptime': msg.uptimeMs},
+          };
+
+        case BinaryMessageType.interferenceDetected:
+          final msg = BinaryInterferenceDetected.parse(data);
+          return {
+            'type': 'InterferenceDetected',
+            'data': msg.toJson(),
           };
 
         case BinaryMessageType.fileContent:

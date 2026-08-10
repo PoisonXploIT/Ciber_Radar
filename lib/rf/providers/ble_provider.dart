@@ -1830,6 +1830,9 @@ class BleProvider extends ChangeNotifier {
         case 'SignalDetected':
           _handleSignalDetectedResponse(data);
           break;
+        case 'InterferenceDetected':
+          _handleInterferenceDetectedResponse(data);
+          break;
         case 'SignalRecorded':
           _handleSignalRecordedResponse(data);
           break;
@@ -2126,6 +2129,33 @@ class BleProvider extends ChangeNotifier {
   /// lo usa para que el reporte solo contenga datos frescos del scan).
   void clearDetectedSignals() {
     detectedSignals.clear();
+    notifyListeners();
+  }
+
+  /// Alertas de posible inhibidor (portadora continua detectada por el firmware)
+  final List<Map<String, dynamic>> interferenceAlerts = [];
+
+  /// Handle interference (possible jammer) response
+  void _handleInterferenceDetectedResponse(dynamic data) {
+    debugPrint('Interference detected: $data');
+    _log('warning', 'Posible inhibidor detectado', details: data.toString());
+
+    Map<String, dynamic>? alert;
+    if (data is Map<String, dynamic>) {
+      if (data['data'] is Map<String, dynamic>) {
+        alert = Map<String, dynamic>.from(data['data'] as Map);
+      }
+    }
+    if (alert == null) return;
+
+    alert['detectedAt'] = DateTime.now().toIso8601String();
+    alert['frequencyMhz'] = ((alert['frequency'] ?? 0) / 1000000).toStringAsFixed(2);
+
+    interferenceAlerts.insert(0, alert);
+    if (interferenceAlerts.length > 20) {
+      interferenceAlerts.removeRange(20, interferenceAlerts.length);
+    }
+    _notify('warning', '⚠ Posible inhibidor: ${alert['frequencyMhz']} MHz');
     notifyListeners();
   }
 

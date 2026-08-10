@@ -27,6 +27,7 @@ class ReportService {
   // ── RF module data (Evil Crow) — opcional, si no se pasa se omite ──
   final List<DetectedSignal>? rfSignals;
   final List<FileItem>? rfSdFiles;
+  final List<Map<String, dynamic>>? rfAlerts;
 
   ReportService({
     required this.scannerService,
@@ -35,6 +36,7 @@ class ReportService {
     required this.sensorService,
     this.rfSignals,
     this.rfSdFiles,
+    this.rfAlerts,
   });
 
   Future<void> generateAndShareReport(Function(String) onStatus) async {
@@ -132,6 +134,11 @@ class ReportService {
               pw.SizedBox(height: 15),
               _buildSectionTitle("7. ARCHIVOS SD (EVIL CROW)"),
               _buildRfSdFilesTable(rfSdFiles!),
+            ],
+            if (rfAlerts != null && rfAlerts!.isNotEmpty) ...[
+              pw.SizedBox(height: 15),
+              _buildSectionTitle("8. ALERTAS RF (POSIBLES INHIBIDORES)"),
+              _buildRfAlertsTable(rfAlerts!),
             ],
             pw.Divider(thickness: 1, color: PdfColors.grey),
             _buildFooter(),
@@ -236,7 +243,13 @@ class ReportService {
         'modulo': e.module + 1,
         'rssi_dbm': e.rssi,
         'modulacion': e.modulation,
-        'hora': DateFormat('HH:mm:ss').format(e.timestamp),
+        'hora': e.timestamp.toIso8601String(),
+      }).toList(),
+      'rf_alerts_inhibidores': (rfAlerts ?? []).map((a) => {
+        'frecuencia_mhz': a['frequencyMhz'],
+        'modulo': (a['module'] ?? 0) + 1,
+        'rssi_dbm': a['rssi'],
+        'detectado': a['detectedAt'],
       }).toList(),
       'rf_sd_archivos': (rfSdFiles ?? []).where((e) => e.type != 'directory').map((e) => {
         'nombre': e.name,
@@ -330,6 +343,10 @@ class ReportService {
       ['FRECUENCIA', 'MODULO', 'RSSI', 'MODULACION', 'HORA'],
       ...(rfSignals ?? []).map((e) => [e.frequency, e.module + 1, e.rssi, e.modulation, DateFormat('HH:mm:ss').format(e.timestamp)]),
       [],
+      ['RF — ALERTAS (POSIBLES INHIBIDORES)'],
+      ['FRECUENCIA', 'MODULO', 'RSSI', 'DETECTADO'],
+      ...(rfAlerts ?? []).map((a) => [a['frequencyMhz'], (a['module'] ?? 0) + 1, a['rssi'], a['detectedAt']?.toString().substring(0, 19)]),
+      [],
       ['RF — ARCHIVOS SD (EVIL CROW)'],
       ['ARCHIVO', 'RUTA', 'TAMAÑO_BYTES'],
       ...(rfSdFiles ?? []).where((e) => e.type != 'directory').map((e) => [e.name, e.path ?? '/', e.size]),
@@ -343,6 +360,27 @@ class ReportService {
     );
     onStatus("EXPORTANDO CSV...");
     await Share.shareXFiles([file], text: 'Ciber-Radar — Reporte CSV');
+  }
+
+  pw.Widget _buildRfAlertsTable(List<Map<String, dynamic>> alerts) {
+    final data = alerts.take(20).map((a) {
+      return [
+        a['frequencyMhz']?.toString() ?? 'N/A',
+        'Mód. ${(a['module'] ?? 0) + 1}',
+        '${a['rssi'] ?? '?'} dBm',
+        a['detectedAt']?.toString().substring(0, 19) ?? '—',
+      ];
+    }).toList();
+
+    return pw.Table.fromTextArray(
+      headers: ['FRECUENCIA (MHz)', 'MODULO', 'RSSI', 'DETECTADO'],
+      data: data,
+      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+      headerDecoration: const pw.BoxDecoration(color: PdfColors.red700),
+      rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5))),
+      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      cellStyle: const pw.TextStyle(fontSize: 9),
+    );
   }
 
   pw.Widget _buildHeader() {
