@@ -91,7 +91,9 @@ class CC1101Calculator {
   /// Algoritmo idéntico a CC1101_Radio::setRxBW del firmware (ELECHOUSE):
   ///   MDMCFG4 = CHANBW_E<<6 | CHANBW_M<<4 | DRATE_E
   String bandwidthToHex(double bandwidth) {
-    double f = bandwidth * 1000; // Hz (como el driver)
+    // El driver setRxBW del firmware recibe la bandwidth en KHz
+    // (comparaciones 101.5625 / 58.1 en kHz) — NO multiplicar por 1000.
+    double f = bandwidth;
     int s1 = 3;
     int s2 = 3;
     for (int i = 0; i < 3; i++) {
