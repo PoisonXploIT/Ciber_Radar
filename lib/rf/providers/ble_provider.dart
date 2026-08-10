@@ -77,6 +77,12 @@ class BleProvider extends ChangeNotifier {
   
   bool isScanning = false;
   bool isConnected = false;
+  
+  /// Completa cuando el handshake BLE está COMPLETO (connect + discovery +
+  /// setNotifyValue + suscripción RX). Los comandos esperan esto antes de
+  /// escribir — escribe durante el handshake → ERROR_GATT_WRITE_REQUEST_BUSY.
+  Completer<void>? _gattReady;
+  bool _isConnecting = false;
   List<ScanResult> scanResults = [];
   String statusMessage = ''; // Will be set with localized strings
   String lastCommandMessage = ''; // Separate field for command messages
@@ -518,11 +524,21 @@ class BleProvider extends ChangeNotifier {
   }
 
   Future<void> connectToDevice(BluetoothDevice device) async {
+    // GUARD anti doble-conexión: un segundo connect() cancela el primero
+    // (fbp-code 10 "connection canceled"). Ignorar mientras haya uno en curso.
+    if (_isConnecting) {
+      debugPrint('Conexión ya en curso — ignorando segundo connect()');
+      return;
+    }
+    _isConnecting = true;
     try {
       statusMessage = 'connecting'; // Key for localization
       _log('info', 'Attempting to connect to device', details: 'Device: ${device.name} (${device.id})');
       debugPrint('Connecting to device: ${device.name} (${device.id})');
       notifyListeners();
+      
+      // Handshake en curso: los comandos deben esperar hasta que termine
+      _gattReady = Completer<void>();
       
       // Asegurar permisos BT en el momento de conectar (intención del usuario)
       try {
@@ -650,6 +666,11 @@ class BleProvider extends ChangeNotifier {
             debugPrint('setTime command failed (non-fatal): $e');
           }
           
+          // HANDSHAKE COMPLETO: a partir de aquí los comandos pueden escribir
+          // sin colisionar con setNotifyValue/discovery del GATT (201 BUSY).
+          _gattReady?.complete();
+          debugPrint('GATT ready — comandos habilitados');
+          
         } else {
           statusMessage = 'Required characteristics not found';
           await disconnect();
@@ -668,7 +689,16 @@ class BleProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       statusMessage = 'Connection error: $e';
+      // Handshake fallido: los comandos pendientes deben fallar (no esperar
+      // a un complete() que nunca llegará).
+      final gattReady = _gattReady;
+      if (gattReady != null && !gattReady.isCompleted) {
+        gattReady.completeError(Exception('Connection failed: $e'));
+      }
+      _gattReady = null;
       notifyListeners();
+    } finally {
+      _isConnecting = false;
     }
   }
 
@@ -678,6 +708,7 @@ class BleProvider extends ChangeNotifier {
     _connectionStateSubscription = null;
     _rxValueSubscription?.cancel();
     _rxValueSubscription = null;
+    _gattReady = null; // Comandos fallarán hasta la próxima conexión completa
     
     // Check if we should auto-reconnect after OTA reboot
     final shouldAutoReconnect = _otaRebootPending;
@@ -3065,6 +3096,19 @@ class BleProvider extends ChangeNotifier {
   Future<void> sendBinaryCommand(Uint8List command, {bool withoutResponse = false}) async {
     if (!isConnected || txCharacteristic == null) {
       throw Exception('Device not connected');
+    }
+    
+    // Esperar a que el handshake BLE esté COMPLETO — escribir durante
+    // discoverServices/setNotifyValue → ERROR_GATT_WRITE_REQUEST_BUSY (201).
+    final gattReady = _gattReady;
+    if (gattReady != null && !gattReady.isCompleted) {
+      try {
+        await gattReady.future.timeout(const Duration(seconds: 20));
+      } on TimeoutException {
+        throw Exception('BLE handshake timeout — reintenta cuando la conexión termine');
+      } catch (e) {
+        throw Exception('Failed to send command: $e');
+      }
     }
 
     final completer = Completer<void>();

@@ -343,10 +343,12 @@ class HomeTab extends StatelessWidget {
   }
 
   bool _isPermissionError(String status) {
-    return status.contains('permission') || 
-           status.contains('Permission') ||
-           status.contains('denied') ||
-           status.contains('error');
+    // Solo errores de PERMISOS reales (no cualquier 'error' genérico:
+    // 'Connection error: ...' también contiene 'error' y no es un problema
+    // de permisos).
+    return status.contains('permission') ||
+        status.contains('Permission') ||
+        status.contains('denied');
   }
 
   String _getLocalizedStatusMessage(BuildContext context, String statusKey) {
