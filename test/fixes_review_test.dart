@@ -118,6 +118,8 @@ void main() {
       final result = BinaryFileParser.parsePacket(packet);
       expect(result, null);
     });
+  });
+
   group('Detector de inhibidores (0x95)', () {
     test('parse de BinaryInterferenceDetected (11 bytes)', () {
       final packet = Uint8List.fromList([
