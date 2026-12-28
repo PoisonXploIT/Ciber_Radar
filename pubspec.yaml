@@ -39,7 +39,7 @@ dependencies:
   wakelock_plus: ^1.2.8
   package_info_plus: ^8.0.0
   archive: ^4.0.2
-  open_filex: ^4.5.0
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
