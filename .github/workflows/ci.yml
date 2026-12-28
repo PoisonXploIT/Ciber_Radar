@@ -2,8 +2,11 @@ name: CI — analyze, tests y build
 
 on:
   push:
-    branches: [main, fusion-rf, '**']
+    branches: ['**']
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   flutter:
@@ -34,5 +37,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ciber-radar-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/*-release.apk
           retention-days: 14

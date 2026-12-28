@@ -1,8 +1,23 @@
-# Ciber_Radar v2.1
+# Ciber_Radar v3.3
 
 Android security audit toolkit for WiFi scanning, BLE discovery, LAN host enumeration with port detection, cellular tower monitoring with IMSI catcher detection, EMF sensing, and JSON/CSV/KML/PDF report generation.
 
 Built with **Dart/Flutter** for mobile-first security operations. **No root required.**
+
+## What's new in v3.3
+
+**RF tab: control of the EvilCrow RF V2** (CC1101 Sub-GHz and nRF24) over BLE, built on the
+[EvilCrowRF-V2](https://github.com/Senape3000/EvilCrowRF-V2) mobile app by Senape3000 (MIT, see [NOTICE.md](NOTICE.md)).
+
+- Sub-GHz record, replay, file explorer and Flipper `.sub` import/export
+- **Jammer (inhibitor) detector**: the firmware reports a continuous carrier and the app raises an alert; the last 20 alerts survive an app restart
+- RF results inside the unified PDF/JSON/CSV report
+- BLE connection hardening: GATT retries, write spacing, no double connection, permissions requested on connect
+- Regression tests for the RF binary protocol, run in CI with `flutter analyze` and an APK build
+- APKs split per ABI (`armeabi-v7a`, `arm64-v8a`): smaller downloads
+
+**Use it only on equipment and frequencies you own or are authorized to test.** Transmitting on radio
+frequencies is regulated: check your country's rules before using record/replay or any transmit feature.
 
 ## What's new in v2.1
 
@@ -48,6 +63,7 @@ Built with **Dart/Flutter** for mobile-first security operations. **No root requ
 - **Cellular Monitor** -- 5G/4G/3G/2G tower info with real IMSI catcher detection (downgrade, cell jump, jamming)
 - **EMF Sensor** -- Magnetometer for hidden device detection
 - **Reports** -- PDF (comprehensive audit), CSV (WiFi+BLE), KML (heatmap), JSON (sec-dashboard compatible)
+- **RF (EvilCrow RF V2)** -- Sub-GHz and nRF24 over BLE, jammer detection, RF section in reports
 
 ## Tech Stack
 
@@ -70,7 +86,7 @@ This tool is intended for **authorized security auditing only**. Always obtain p
 
 ## License
 
-MIT License -- see [LICENSE](LICENSE) for details.
+MIT License -- see [LICENSE](LICENSE). The RF module includes MIT code from EvilCrowRF-V2 by Senape3000: see [NOTICE.md](NOTICE.md).
 
 ---
 

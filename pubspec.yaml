@@ -2,7 +2,7 @@ name: ciber_radar
 description: "Ciber Radar RF — Android security toolkit: WiFi, BLE, LAN, cellular, EMF + Evil Crow RF control"
 publish_to: 'none'
 
-version: 3.0.0+1
+version: 3.3.0+2
 
 environment:
   sdk: ^3.10.7

@@ -292,6 +292,7 @@ class BleProvider extends ChangeNotifier {
     _initializeBle();
     _loadKnownDevice();
     _loadTempOffsetPref();
+    _loadPersistedInterferenceAlerts();
   }
 
   Future<void> _initializeBle() async {
@@ -2135,6 +2136,42 @@ class BleProvider extends ChangeNotifier {
   /// Alertas de posible inhibidor (portadora continua detectada por el firmware)
   final List<Map<String, dynamic>> interferenceAlerts = [];
 
+  Future<void> _loadPersistedInterferenceAlerts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList('interference_alerts') ?? [];
+      for (final jsonStr in raw) {
+        try {
+          final parsed = jsonDecode(jsonStr) as Map<String, dynamic>;
+          interferenceAlerts.add(parsed);
+        } catch (_) {}
+      }
+      if (interferenceAlerts.isNotEmpty) {
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveInterferenceAlerts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonList = interferenceAlerts
+          .map((a) => jsonEncode(a))
+          .toList();
+      await prefs.setStringList('interference_alerts', jsonList);
+    } catch (_) {}
+  }
+
+  void clearInterferenceAlerts() {
+    interferenceAlerts.clear();
+    notifyListeners();
+    try {
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.remove('interference_alerts'),
+      );
+    } catch (_) {}
+  }
+
   /// Handle interference (possible jammer) response
   void _handleInterferenceDetectedResponse(dynamic data) {
     debugPrint('Interference detected: $data');
@@ -2155,6 +2192,7 @@ class BleProvider extends ChangeNotifier {
     if (interferenceAlerts.length > 20) {
       interferenceAlerts.removeRange(20, interferenceAlerts.length);
     }
+    _saveInterferenceAlerts();
     _notify('warning', '⚠ Posible inhibidor: ${alert['frequencyMhz']} MHz');
     notifyListeners();
   }
