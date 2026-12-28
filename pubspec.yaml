@@ -25,7 +25,7 @@ dependencies:
   network_info_plus: ^6.1.0
   nsd: ^4.1.0
   pdf: ^3.10.0
-  printing: ^5.11.0
+  printing: ^6.0.0
   intl: ^0.20.0
   share_plus: ^10.1.2
 
