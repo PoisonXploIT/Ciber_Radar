@@ -38,7 +38,8 @@ jobs:
         run: flutter test test/rf_protocol_test.dart
 
       - name: build APK release
-        run: flutter build apk --release
+        # Un APK por arquitectura (como pide Flutter; no con splits de Gradle)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
 
       - name: subir APK como artefacto
         uses: actions/upload-artifact@v4
